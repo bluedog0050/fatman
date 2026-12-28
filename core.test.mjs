@@ -65,3 +65,9 @@ test('匯入不覆蓋已填內容', () => {
   const m = K.mergeDay(day('2030-01-10', { weight: 60, rest: true }), { date: '2030-01-10', weight: 1, kcal: 5, workout: [{ name: 'x' }] });
   assert.equal(m.weight, 60); assert.equal(m.kcal, 5); assert.deepEqual(m.workout, []);
 });
+
+test('常用飲食：自訂優先，沒自訂時自動挑', () => {
+  const days = new Map([day('2030-01-10', { foods: '蛋\n麵' }), day('2030-01-11', { foods: '蛋' })].map((d) => [d.date, d]));
+  assert.deepEqual(K.commonFoods(s, days), ['蛋']);
+  assert.deepEqual(K.commonFoods({ ...s, foods: ['飯'] }, days), ['飯']);
+});

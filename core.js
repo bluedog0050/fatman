@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS = {
   targets: { kcal: null, protein: null, carb: null, fat: null },
   kcalPassPercent: 100,
   exercises: ['伏地挺身', '啞鈴彎舉', '啞鈴肩推', '啞鈴划船', '深蹲'],
+  foods: null, // null 表示還沒自訂，改用紀錄裡重複出現的品項
   hashtags: '#增重日記 #增重 #居家重訓',
 };
 
@@ -80,6 +81,16 @@ export function workoutText(w) {
   return t;
 }
 export const foodLines = (d) => d.foods.split('\n').map((l) => l.replace(/^[\s・•\-*]+|\s+$/g, '')).filter(Boolean);
+
+// 常用飲食按鈕：有自訂就用自訂清單，否則取出現過兩天以上的品項
+export function commonFoods(s, days, exceptDate) {
+  if (s.foods?.length) return s.foods;
+  const count = new Map();
+  for (const d of days.values()) {
+    if (d.date !== exceptDate) for (const f of new Set(foodLines(d))) count.set(f, (count.get(f) ?? 0) + 1);
+  }
+  return [...count].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([f]) => f);
+}
 
 export function caption(s, days, d) {
   const out = [`增重日記 DAY ${dayText(dayNumber(s, d.date))}｜${md(d.date)}`];

@@ -92,9 +92,7 @@ function logPage() {
 
   // 飲食
   const foods = h('textarea', { rows: 5, ariaLabel: '今天吃了什麼，一行一項', placeholder: '一行一項，例如：\n水煮玉米 1 根\n牛肉麵 1 碗', value: d.foods, oninput: (e) => { d.foods = e.target.value; save(); } });
-  const count = new Map();
-  for (const x of days.values()) if (x.date !== date) for (const f of new Set(K.foodLines(x))) count.set(f, (count.get(f) ?? 0) + 1);
-  const freq = [...count].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([f]) => f);
+  const freq = K.commonFoods(settings, days, date);
   const inputs = {};
   const nut = K.NUTRIENTS.map((n) => {
     const l = field(`${n.label}（${n.unit}）`, d[n.key], (v) => { d[n.key] = K.num(v); save(); });
@@ -290,6 +288,8 @@ function settingsPage() {
         K.NUTRIENTS.map((n) => field(`每日${n.label}（${n.unit}）`, s.targets[n.key], (v) => { s.targets[n.key] = K.num(v); saveSettings(); }))),
       field('熱量達到目標的幾 % 算打卡成功', s.kcalPassPercent, (v) => { s.kcalPassPercent = K.num(v) ?? 100; saveSettings(); })),
     h('section', { className: 'card' }, h('h2', {}, '常用內容'),
+      h('label', {}, '常用飲食（一行一個）', h('textarea', { rows: 6, placeholder: '例如：\n水煮蛋 1 顆\n高蛋白粉 1 匙', value: K.commonFoods(s, days).join('\n'), oninput: (e) => { const l = e.target.value.split('\n').map((x) => x.trim()).filter(Boolean); s.foods = l.length ? l : null; saveSettings(); } })),
+      h('p', { className: 'muted' }, '清單會變成「紀錄」頁的飲食按鈕。改過之後就固定用你的清單；全部清空則恢復自動挑選常吃的品項。'),
       h('label', {}, '常用訓練動作（一行一個）', h('textarea', { rows: 5, value: s.exercises.join('\n'), oninput: (e) => { s.exercises = e.target.value.split('\n').map((x) => x.trim()).filter(Boolean); saveSettings(); } })),
       h('label', {}, '貼文標籤', h('textarea', { rows: 2, value: s.hashtags, oninput: (e) => { s.hashtags = e.target.value; saveSettings(); } }))),
     h('section', { className: 'card' }, h('h2', {}, '備份與匯入'), status,
