@@ -149,11 +149,13 @@ export function weekCaption(s, w) {
   return out.join('\n\n');
 }
 
-// 匯入時只補空白欄位，不覆蓋已經填好的內容
-export function mergeDay(cur, inc) {
+// 匯入時只補空白欄位，不覆蓋已經填好的內容。
+// 更正檔會用 overwrite 列出要直接取代的欄位（null 代表清空）。
+export function mergeDay(cur, inc, overwrite = []) {
   const r = { ...emptyDay(inc.date), ...cur };
   for (const k of ['weight', 'foods', 'kcal', 'protein', 'carb', 'fat', 'diary']) {
-    if (r[k] == null || r[k] === '') r[k] = inc[k] ?? r[k];
+    if (overwrite.includes(k) && k in inc) r[k] = inc[k];
+    else if (r[k] == null || r[k] === '') r[k] = inc[k] ?? r[k];
   }
   if (!r.workout.length && !r.rest) { r.workout = inc.workout ?? []; r.rest = !!inc.rest; }
   if (!r.photos.length) r.photos = inc.photos ?? [];

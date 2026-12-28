@@ -73,3 +73,8 @@ test('常用飲食：自訂優先，沒自訂時自動挑', () => {
   assert.deepEqual(K.commonFoods(s, days), ['蛋']);
   assert.deepEqual(K.commonFoods({ ...s, foods: ['飯'] }, days), ['飯']);
 });
+
+test('更正檔只取代指定欄位', () => {
+  const m = K.mergeDay(day('2030-01-10', { weight: 60, kcal: 7, diary: '我' }), { date: '2030-01-10', weight: null, kcal: 5, diary: '他' }, ['weight']);
+  assert.equal(m.weight, null); assert.equal(m.kcal, 7); assert.equal(m.diary, '我');
+});

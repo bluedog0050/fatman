@@ -250,11 +250,13 @@ async function makeBackup(withPhotos) {
 async function importFile(file) {
   let data;
   try { data = JSON.parse(await file.text()); } catch { throw new Error('這不是備份檔'); }
-  if (data?.app !== 'weight-diary' || !Array.isArray(data.days)) throw new Error('這不是增重日記的備份檔');
+  // weight-diary-fix 是更正檔，舊版 App 會拒絕它，避免只匯入一半
+  const fix = data?.app === 'weight-diary-fix';
+  if (!(fix || data?.app === 'weight-diary') || !Array.isArray(data.days)) throw new Error('這不是增重日記的備份檔');
   const ok = data.days.filter((d) => /^\d{4}-\d\d-\d\d$/.test(d?.date));
   for (const inc of ok) {
     const cur = days.get(inc.date), hadPhotos = cur?.photos.length;
-    const m = K.mergeDay(cur, inc);
+    const m = K.mergeDay(cur, inc, fix ? data.overwrite : []);
     if (!hadPhotos) {
       m.photos = m.photos.filter((p) => data.photos?.[p.id]);
       for (const p of m.photos) await db.putPhoto(p.id, fromB64(data.photos[p.id]));
@@ -263,6 +265,9 @@ async function importFile(file) {
   }
   if (data.settings && settings.startWeight == null) {
     settings = { ...K.DEFAULT_SETTINGS, ...data.settings, targets: { ...K.DEFAULT_SETTINGS.targets, ...data.settings.targets } };
+    await saveSettings();
+  } else if (fix && data.settings?.startDate) {
+    settings.startDate = data.settings.startDate;
     await saveSettings();
   }
   // 剛匯入的內容本來就有檔案，一週後再提醒備份
