@@ -1,8 +1,8 @@
 // 貼文圖：1080×1350 畫布
-import { NUTRIENTS, dayNumber, dayText, md, kg, fmt, signed, change, progress, weightSeries, gap, diffDays, addDays } from './core.js';
+import { NUTRIENTS, dayNumber, dayText, md, kg, fmt, signed, change, progress, weightSeries, gap, diffDays, addDays, kcalPassed, streakPassed } from './core.js';
 
 const W = 1080, H = 1350, X = 56, IW = W - X * 2;
-const BLUE = '#2F5BD8', RED = '#D93A2B', INK = '#1B1B19', GREY = '#5E5C57', TRACK = '#E6E6E6', BG = '#F3F1EC';
+const BLUE = '#2F5BD8', RED = '#D93A2B', GREEN = '#1E7B3A', INK = '#1B1B19', GREY = '#5E5C57', TRACK = '#E6E6E6', BG = '#F3F1EC';
 const TC = '"PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "WenQuanYi Zen Hei", sans-serif';
 const tc = (px, w = 400) => `${w} ${px}px ${TC}`;
 const sg = (px) => `700 ${px}px "Space Grotesk", ${TC}`;
@@ -45,7 +45,7 @@ function header(c, s, date, sub) {
   text(c, md(date), W - X, 192, sg(44), INK, 'right');
 }
 
-function chart(c, s, series, x, y, w, h) {
+function chart(c, s, days, series, x, y, w, h) {
   const { pts, from, to } = series;
   if (!pts.length) { text(c, '還沒有體重紀錄', x + w / 2, y + h / 2, tc(32), GREY, 'center'); return; }
   const vals = pts.flatMap((p) => [p.w, p.avg]);
@@ -73,10 +73,19 @@ function chart(c, s, series, x, y, w, h) {
   };
   line('w', BLUE, 6, []);
   line('avg', '#8A8780', 5, [3, 12]);
+  // 連續達標的區段疊上紅線
   pts.forEach((p, i) => {
-    const last = i === pts.length - 1;
-    if (!last && pts.length > 14) return;
-    c.beginPath(); c.arc(px(p.date), py(p.w), last ? 13 : 8, 0, 7); c.fillStyle = BLUE; c.fill();
+    const q = pts[i - 1];
+    if (!q || !streakPassed(s, days, q.date, p.date)) return;
+    c.beginPath(); c.moveTo(px(q.date), py(q.w)); c.lineTo(px(p.date), py(p.w));
+    c.strokeStyle = RED; c.lineWidth = 6; c.stroke();
+  });
+  // 點太多時只畫達標日和最後一天
+  const many = pts.length > 14;
+  pts.forEach((p, i) => {
+    const last = i === pts.length - 1, ok = kcalPassed(s, days.get(p.date));
+    if (many && !last && !ok) return;
+    c.beginPath(); c.arc(px(p.date), py(p.w), last ? 13 : many ? 6 : 9, 0, 7); c.fillStyle = ok ? RED : BLUE; c.fill();
   });
 }
 
@@ -112,7 +121,10 @@ export async function drawDaily(s, days, d, range) {
   lx -= 60;
   const dw = text(c, '每日', lx, 712, tc(28), GREY, 'right');
   c.beginPath(); c.moveTo(lx - dw - 46, 702); c.lineTo(lx - dw - 12, 702); c.strokeStyle = BLUE; c.lineWidth = 6; c.stroke();
-  chart(c, s, weightSeries(days, d.date, range), ix, 738, iw, 236);
+  lx -= dw + 72;
+  const kw = text(c, '熱量達標', lx, 712, tc(28), GREY, 'right');
+  c.beginPath(); c.arc(lx - kw - 21, 702, 9, 0, 7); c.fillStyle = RED; c.fill();
+  chart(c, s, days, weightSeries(days, d.date, range), ix, 738, iw, 236);
 
   box(c, X, 1021, IW, 281, 32, '#fff');
   NUTRIENTS.forEach((n, i) => {
@@ -123,7 +135,7 @@ export async function drawDaily(s, days, d, range) {
     const uw = text(c, unit, ix + 694, y, tc(32), GREY, 'right');
     text(c, fmt(v), ix + 694 - uw, y, sg(32), INK, 'right');
     if (g) {
-      const col = g.ok ? BLUE : RED;
+      const col = g.ok ? BLUE : GREEN;
       mark(c, ix + iw - 26, y - 24, g.ok, col);
       text(c, g.exact ? '達標' : `${g.ok ? '超出' : '差'} ${fmt(g.amount)}`, ix + iw - 36, y, tc(33, 700), col, 'right');
     }

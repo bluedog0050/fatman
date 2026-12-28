@@ -54,6 +54,16 @@ export function averageWeight(days, from, to) {
 }
 export const avg7 = (days, key) => averageWeight(days, addDays(key, -6), key);
 
+// 當天熱量有沒有達到設定的打卡標準
+export const kcalPassed = (s, d) =>
+  d?.kcal != null && s.targets.kcal != null && d.kcal >= s.targets.kcal * s.kcalPassPercent / 100;
+
+// a 到 b（含頭尾）每天都達標，曲線這一段才標紅
+export function streakPassed(s, days, a, b) {
+  for (let k = a; k <= b; k = addDays(k, 1)) if (!kcalPassed(s, days.get(k))) return false;
+  return true;
+}
+
 // range: 7、30 或 'all'
 export function weightSeries(days, key, range) {
   let from = range === 'all' ? null : addDays(key, -(range - 1));
@@ -131,8 +141,7 @@ export function week(s, days, n, now) {
   const end = to < now ? to : now;
   const cells = [...Array(7)].map((_, i) => {
     const d = days.get(addDays(from, i));
-    const need = s.targets.kcal == null ? null : s.targets.kcal * s.kcalPassPercent / 100;
-    return { kcal: d?.kcal != null && need != null && d.kcal >= need, workout: !!d?.workout.length };
+    return { kcal: kcalPassed(s, d), workout: !!d?.workout.length };
   });
   return { n, from, to, day: dayNumber(s, end), avg: averageWeight(days, from, to), firstDay: (n - 1) * 7 + 1, cells };
 }

@@ -78,3 +78,11 @@ test('更正檔只取代指定欄位', () => {
   const m = K.mergeDay(day('2030-01-10', { weight: 60, kcal: 7, diary: '我' }), { date: '2030-01-10', weight: null, kcal: 5, diary: '他' }, ['weight']);
   assert.equal(m.weight, null); assert.equal(m.kcal, 7); assert.equal(m.diary, '我');
 });
+
+test('熱量達標與連續達標', () => {
+  const days = new Map([['10', 2000], ['11', 2100], ['12', null], ['13', 2500]].map(([d, kcal]) => ['2030-01-' + d, day('2030-01-' + d, { kcal })]));
+  assert.equal(K.streakPassed(s, days, '2030-01-10', '2030-01-11'), true);
+  assert.equal(K.streakPassed(s, days, '2030-01-11', '2030-01-13'), false);
+  assert.equal(K.kcalPassed({ ...s, kcalPassPercent: 90 }, { kcal: 1800 }), true);
+  assert.equal(K.kcalPassed(s, { kcal: 1999 }), false);
+});
