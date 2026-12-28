@@ -32,9 +32,7 @@ test('文案', () => {
   const d = day('2030-01-11', { weight: 60.5, foods: '玉米\n- 牛肉麵', kcal: 1750, protein: 90, workout: [{ name: '伏地挺身', sets: '3', reps: '10', kg: '' }], diary: '不錯' });
   const days = new Map([['2030-01-10', day('2030-01-10', { weight: 60 })], [d.date, d]]);
   assert.equal(K.caption(s, days, d), `增重日記 DAY 002｜1/11
-
-【體重】60.5 kg（較起點 +0.5｜7 日平均 60.3）
-【目標進度】60.0 → 65.0 kg｜10%
+【體重】60.5 kg（+0.5） 完成度10%
 
 【今天吃了】
 ・玉米
@@ -44,13 +42,17 @@ test('文案', () => {
 熱量 1,750 / 2,000 大卡｜差 250 ❌
 蛋白質 90 / 90 g｜剛好達標 ✅
 
-【訓練】
-・伏地挺身 3 組 × 10 下
-
-【小日記】
-不錯
+【訓練】伏地挺身 3 組 × 10 下 ✅
+【小日記✏️】不錯
 
 #增重日記 #增重 #居家重訓`);
+});
+
+test('文案：訓練沒填、休息日、多個動作', () => {
+  const line = (o) => K.caption(s, new Map(), day('2030-01-11', o)).split('\n').find((l) => l.startsWith('【訓練】'));
+  assert.equal(line({}), '【訓練】❌');
+  assert.equal(line({ rest: true }), '【訓練】休息日');
+  assert.equal(line({ workout: [{ name: '深蹲', sets: '3', reps: '12' }, { name: '啞鈴彎舉', sets: '3', reps: '10', kg: '5' }] }), '【訓練】深蹲 3 組 × 12 下、啞鈴彎舉 3 組 × 10 下（5 kg） ✅');
 });
 
 test('每週打卡與平均', () => {

@@ -93,18 +93,12 @@ export function commonFoods(s, days, exceptDate) {
 }
 
 export function caption(s, days, d) {
-  const out = [`增重日記 DAY ${dayText(dayNumber(s, d.date))}｜${md(d.date)}`];
+  let head = `增重日記 DAY ${dayText(dayNumber(s, d.date))}｜${md(d.date)}`;
   if (d.weight != null) {
-    const parts = [`${kg(d.weight)} kg`];
-    const c = change(s, d.weight);
-    const extra = [];
-    if (c != null) extra.push(`較起點 ${signed(c)}`);
-    extra.push(`7 日平均 ${kg(avg7(days, d.date))}`);
-    const lines = [`【體重】${parts[0]}（${extra.join('｜')}）`];
-    const p = progress(s, d.weight);
-    if (p) lines.push(`【目標進度】${kg(s.startWeight)} → ${kg(s.goalWeight)} kg｜${Math.round(p.pct * 100)}%`);
-    out.push(lines.join('\n'));
+    const c = change(s, d.weight), p = progress(s, d.weight);
+    head += `\n【體重】${fmt(d.weight)} kg${c != null ? `（${signed(c)}）` : ''}${p ? ` 完成度${Math.round(p.pct * 100)}%` : ''}`;
   }
+  const out = [head];
   const foods = foodLines(d);
   if (foods.length) out.push('【今天吃了】\n' + foods.map((f) => '・' + f).join('\n'));
   const nut = NUTRIENTS.filter((n) => d[n.key] != null).map((n) => {
@@ -112,9 +106,8 @@ export function caption(s, days, d) {
     return `${n.label} ${fmt(d[n.key])}${g ? ` / ${fmt(t)}` : ''} ${n.unit}${g ? `｜${gapText(g)} ${g.ok ? '✅' : '❌'}` : ''}`;
   });
   if (nut.length) out.push('【攝取】\n' + nut.join('\n'));
-  if (d.workout.length) out.push('【訓練】\n' + d.workout.map((w) => '・' + workoutText(w)).join('\n'));
-  else if (d.rest) out.push('【訓練】休息日');
-  if (d.diary.trim()) out.push('【小日記】\n' + d.diary.trim());
+  const train = d.workout.length ? d.workout.map(workoutText).join('、') + ' ✅' : d.rest ? '休息日' : '❌';
+  out.push(`【訓練】${train}` + (d.diary.trim() ? `\n【小日記✏️】${d.diary.trim()}` : ''));
   if (s.hashtags.trim()) out.push(s.hashtags.trim());
   return out.join('\n\n');
 }
