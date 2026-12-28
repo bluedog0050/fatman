@@ -316,6 +316,8 @@ function render(keepScroll) {
   $tabs.replaceChildren(...Object.entries(PAGES).map(([k, [l]]) => h('button', { onclick: () => go(k), ...(k === tab ? { 'aria-current': 'page' } : {}) }, l)));
   if (keepScroll !== true) scrollTo(0, 0);
 }
+// 換日期會重畫按鈕，第二下可能落在新元素上，再擋一次連點放大（輸入框保留連點選字）
+document.addEventListener('dblclick', (e) => { if (!e.target.closest('input, textarea')) e.preventDefault(); });
 document.addEventListener('visibilitychange', () => {
   const t = K.today();
   if (!document.hidden && t !== lastToday) { if (date === lastToday) { date = t; weekNo = null; render(); } lastToday = t; }
