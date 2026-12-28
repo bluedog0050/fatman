@@ -3,6 +3,9 @@ import { NUTRIENTS, dayNumber, dayText, md, kg, fmt, signed, change, progress, w
 
 const W = 1080, H = 1350, X = 56, IW = W - X * 2;
 const BLUE = '#2F5BD8', RED = '#D93A2B', GREEN = '#1E7B3A', INK = '#1B1B19', GREY = '#5E5C57', TRACK = '#E6E6E6', BG = '#F3F1EC';
+const DAILY = { main: BLUE, num: BLUE, change: RED, track: TRACK };
+// 每週：米黃底、白卡片、黃色重點、深咖啡字
+const WEEKLY = { bg: '#F7E8C3', card: '#FFFFFF', main: '#F4B93A', num: '#4A3412', change: '#B8500A', track: '#F5ECD7', ink: '#4A3412', soft: '#7A5B23' };
 const TC = '"PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "WenQuanYi Zen Hei", sans-serif';
 const tc = (px, w = 400) => `${w} ${px}px ${TC}`;
 const sg = (px) => `700 ${px}px "Space Grotesk", ${TC}`;
@@ -18,9 +21,9 @@ function text(c, s, x, y, font, color = INK, align = 'left', spacing = 0) {
 function box(c, x, y, w, h, r, color) {
   c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = color; c.fill();
 }
-function bar(c, x, y, w, h, pct) {
-  box(c, x, y, w, h, h / 2, TRACK);
-  if (pct > 0) box(c, x, y, Math.max(h, w * Math.min(1, pct)), h, h / 2, BLUE);
+function bar(c, x, y, w, h, pct, pal = DAILY) {
+  box(c, x, y, w, h, h / 2, pal.track);
+  if (pct > 0) box(c, x, y, Math.max(h, w * Math.min(1, pct)), h, h / 2, pal.main);
 }
 function mark(c, x, y, ok, color) {
   c.beginPath();
@@ -28,12 +31,12 @@ function mark(c, x, y, ok, color) {
   else { c.moveTo(x + 4, y + 4); c.lineTo(x + 22, y + 22); c.moveTo(x + 22, y + 4); c.lineTo(x + 4, y + 22); }
   c.strokeStyle = color; c.lineWidth = 5.5; c.lineCap = c.lineJoin = 'round'; c.stroke();
 }
-async function canvas() {
+async function canvas(bg = BG) {
   await document.fonts.load('700 40px "Space Grotesk"');
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
-  c.fillStyle = BG; c.fillRect(0, 0, W, H);
+  c.fillStyle = bg; c.fillRect(0, 0, W, H);
   return [cv, c];
 }
 const toBlob = (cv, type) => new Promise((res, rej) =>
@@ -89,20 +92,20 @@ function chart(c, s, days, series, x, y, w, h) {
   });
 }
 
-function weightBlock(c, s, w, y, label, sizes) {
+function weightBlock(c, s, w, y, label, sizes, pal = DAILY) {
   const ix = X + 40, iw = IW - 80;
-  text(c, label, ix, y + sizes.label, tc(sizes.labelPx, 700), BLUE);
-  let x = ix + text(c, kg(w), ix, y + sizes.num, sg(sizes.numPx), BLUE) + 14;
-  x += text(c, 'kg', x, y + sizes.num, tc(42, 700), BLUE) + 14;
+  text(c, label, ix, y + sizes.label, tc(sizes.labelPx, 700), pal.num);
+  let x = ix + text(c, kg(w), ix, y + sizes.num, sg(sizes.numPx), pal.num) + 14;
+  x += text(c, 'kg', x, y + sizes.num, tc(42, 700), pal.num) + 14;
   const ch = change(s, w);
-  if (ch != null) text(c, `（${signed(ch)} kg）`, x, y + sizes.num, sg(sizes.chPx), RED);
+  if (ch != null) text(c, `（${signed(ch)} kg）`, x, y + sizes.num, sg(sizes.chPx), pal.change);
   const p = progress(s, w);
-  text(c, '距離目標', ix, y + sizes.prog, tc(sizes.progPx), BLUE);
-  if (p) text(c, `${Math.round(p.pct * 100)}% · 還差 ${kg(p.left)} kg`, ix + iw, y + sizes.prog, tc(sizes.progPx, 700), BLUE, 'right');
-  bar(c, ix, y + sizes.prog + 16, iw, sizes.barH, p ? Math.max(0.02, p.pct) : 0);
+  text(c, '距離目標', ix, y + sizes.prog, tc(sizes.progPx), pal.num);
+  if (p) text(c, `${Math.round(p.pct * 100)}% · 還差 ${kg(p.left)} kg`, ix + iw, y + sizes.prog, tc(sizes.progPx, 700), pal.num, 'right');
+  bar(c, ix, y + sizes.prog + 16, iw, sizes.barH, p ? Math.max(0.02, p.pct) : 0, pal);
   const ey = y + sizes.prog + 16 + sizes.barH + sizes.progPx + 2;
-  text(c, kg(s.startWeight), ix, ey, sg(sizes.progPx - 2), BLUE);
-  text(c, kg(s.goalWeight), ix + iw, ey, sg(sizes.progPx - 2), BLUE, 'right');
+  text(c, kg(s.startWeight), ix, ey, sg(sizes.progPx - 2), pal.num);
+  text(c, kg(s.goalWeight), ix + iw, ey, sg(sizes.progPx - 2), pal.num, 'right');
 }
 
 export async function drawDaily(s, days, d, range) {
@@ -183,23 +186,34 @@ export async function drawMeals(s, date, photos, page, pages) {
 }
 
 export async function drawWeek(s, w) {
-  const [cv, c] = await canvas();
-  text(c, `增重日記 · 第 ${w.n} 週`, 64, 96, tc(39, 700), GREY, 'left', 6);
-  text(c, 'DAY ' + dayText(w.day), 64, 226, sg(136), INK, 'left', -3);
-  text(c, `${md(w.from)}–${md(w.to)}`, W - 64, 222, sg(40), INK, 'right');
-  box(c, X, 272, IW, 474, 32, '#fff');
-  weightBlock(c, s, w.avg, 272, '本週平均體重', { label: 76, labelPx: 42, num: 226, numPx: 144, chPx: 68, prog: 316, progPx: 39, barH: 44 });
-  box(c, X, 778, IW, 516, 32, '#fff');
+  const P = WEEKLY, [cv, c] = await canvas(P.bg);
+  const tw = text(c, '增重日記', 64, 96, tc(39, 700), P.soft, 'left', 6);
+  c.font = tc(34, 700);
+  const chip = `第 ${w.n} 週總結`, chipW = c.measureText(chip).width + 44;
+  box(c, 64 + tw + 14, 54, chipW, 58, 29, P.main);
+  text(c, chip, 64 + tw + 36, 95, tc(34, 700), P.ink);
+  text(c, 'DAY ' + dayText(w.day), 64, 230, sg(136), P.ink, 'left', -3);
+  text(c, `${md(w.from)}–${md(w.to)}`, W - 64, 226, sg(40), P.ink, 'right');
+  box(c, X, 272, IW, 474, 32, P.card);
+  weightBlock(c, s, w.avg, 272, '本週平均體重', { label: 76, labelPx: 42, num: 226, numPx: 144, chPx: 68, prog: 316, progPx: 39, barH: 44 }, P);
+  box(c, X, 778, IW, 516, 32, P.card);
   const ix = X + 40;
-  text(c, '本週打卡', ix, 852, tc(45, 700));
+  text(c, '本週打卡', ix, 852, tc(45, 700), P.ink);
   const cx = ix + 190, gapX = 12, cw = (IW - 80 - 190 - gapX * 6) / 7;
+  const cell = (x, y, on) => {
+    box(c, x, y, cw, 140, 20, on ? P.main : P.track);
+    if (!on) return;
+    const mx = x + cw / 2, my = y + 70;
+    c.beginPath(); c.moveTo(mx - 20, my + 1); c.lineTo(mx - 6, my + 16); c.lineTo(mx + 21, my - 15);
+    c.strokeStyle = '#fff'; c.lineWidth = 11; c.lineCap = c.lineJoin = 'round'; c.stroke();
+  };
   for (let i = 0; i < 7; i++) {
     const x = cx + i * (cw + gapX);
-    text(c, 'D' + (w.firstDay + i), x + cw / 2, 922, sg(33), GREY, 'center');
-    box(c, x, 952, cw, 140, 20, w.cells[i].kcal ? BLUE : '#E2DED5');
-    box(c, x, 1112, cw, 140, 20, w.cells[i].workout ? BLUE : '#E2DED5');
+    text(c, 'D' + (w.firstDay + i), x + cw / 2, 922, sg(33), P.soft, 'center');
+    cell(x, 952, w.cells[i].kcal);
+    cell(x, 1112, w.cells[i].workout);
   }
-  text(c, '熱量攝取', ix, 1037, tc(42, 700));
-  text(c, '訓練', ix, 1197, tc(42, 700));
+  text(c, '熱量攝取', ix, 1037, tc(42, 700), P.ink);
+  text(c, '訓練', ix, 1197, tc(42, 700), P.ink);
   return toBlob(cv, 'image/png');
 }
